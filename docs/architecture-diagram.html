@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COPS architecture</title>
+<meta name="claude:search" content="Architecture overview for a concurrent order processing system on AWS. A large labelled diagram shows CloudFront and S3, an ALB, ECS Fargate tasks with a migration init container, RDS PostgreSQL and ElastiCache in isolated subnets, plus Secrets Manager, ECR, CloudWatch and a GitHub Actions pipeline. Tables cover network exposure, service choices versus full production, the deploy pipeline and monthly cost. Reads like a technical lab poster or solution architecture one-pager.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical engineering one-pager, the finding first, calm tables after.
+   IDEA: a lab poster of the deployment: one big wiring diagram the presenter points at.
+   PICTURE: inline SVG of edge, VPC tiers, ECS task with init container, data tier and side services.
+   COLOUR and TYPE: oxford blue title band, white panels, magenta only for the data path; Red Hat Display + Text.
+   LAYOUT: title band, diagram full width, then two-column request path + exposure, wide tables, pipeline + cost. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5fa,#070f26);--panel:light-dark(#ffffff,#0f1b3d);--ink:light-dark(#0b1f4b,#e8ecf7);
+  --muted:light-dark(#4a5a80,#a3b0d0);--line:light-dark(#d5dbea,#26365f);--band:#0b1f4b;--bandInk:#ffffff;
+  --acc:light-dark(#c40d52,#ff4f8f);--soft:light-dark(#eef1f8,#14234a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:22px;margin-bottom:12px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.top{background:var(--band);color:var(--bandInk)}
+.top p{max-width:70ch;margin:12px 0 0;color:#c9d3ee;font-size:17px}
+.wrap{max-width:1240px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px}
+figure{margin:0}
+.diagram svg{display:block;width:100%;height:auto;color:var(--ink)}
+figcaption{color:var(--muted);font-size:14px;margin-top:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:20px}
+ol{margin:0;padding-left:1.3em}ol li{margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:700;color:var(--muted);font-size:13px;border-top:0}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.no{color:var(--acc);font-weight:700}
+code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.stackwrap{margin-top:20px}
+.note{color:var(--muted);font-size:14px;margin-top:10px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:700}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>COPS runs on managed AWS services, built and torn down by Terraform</h1>
+  <p>Concurrent Order Processing System, Part 1. React on S3 and CloudFront, a NestJS API on ECS Fargate behind an ALB, PostgreSQL on RDS and Valkey on ElastiCache in subnets with no internet route. About $2 per day while it runs.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <section class="panel diagram">
+    <figure>
+      <svg viewBox="0 0 1000 560" role="img" aria-label="Browser reaches CloudFront over HTTPS. CloudFront serves the React build from a private S3 bucket and forwards /api to an ALB that only accepts CloudFront. The ALB sends traffic to ECS Fargate tasks, where a migrate init container runs before the NestJS api container. The API reaches RDS PostgreSQL and ElastiCache Valkey over TLS in isolated data subnets. Secrets Manager injects credentials, ECR supplies images, logs go to CloudWatch, and GitHub Actions deploys via OIDC.">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c40d52"/></marker>
+        </defs>
+        <g font-family="Red Hat Text, sans-serif" font-size="13" fill="currentColor">
+          <!-- actors -->
+          <rect x="20" y="90" width="110" height="46" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="75" y="118" text-anchor="middle" font-weight="700">Browser</text>
+          <rect x="20" y="462" width="130" height="50" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="85" y="484" text-anchor="middle" font-weight="700">GitHub Actions</text>
+          <text x="85" y="502" text-anchor="middle" opacity=".75">CI → deploy</text>
+
+          <!-- edge -->
+          <rect x="160" y="74" width="150" height="76" rx="8" fill="currentColor" fill-opacity=".06" stroke="currentColor" stroke-width="2"/>
+          <text x="235" y="104" text-anchor="middle" font-weight="700">CloudFront</text>
+          <text x="235" y="122" text-anchor="middle" opacity=".75">HTTPS · CDN</text>
+          <text x="235" y="138" text-anchor="middle" opacity=".75">security headers</text>
+          <rect x="160" y="210" width="150" height="60" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="235" y="236" text-anchor="middle" font-weight="700">S3 (private)</text>
+          <text x="235" y="254" text-anchor="middle" opacity=".75">React build</text>
+
+          <!-- VPC -->
+          <rect x="345" y="20" width="640" height="420" rx="12" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="6 5"/>
+          <text x="360" y="40" font-weight="700" opacity=".7">VPC · 2 Availability Zones</text>
+          <rect x="362" y="52" width="356" height="372" rx="10" fill="currentColor" fill-opacity=".04" stroke="currentColor" stroke-opacity=".3"/>
+          <text x="376" y="72" opacity=".75">Public subnets</text>
+
+          <rect x="380" y="84" width="320" height="46" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="540" y="104" text-anchor="middle" font-weight="700">ALB</text>
+          <text x="540" y="121" text-anchor="middle" font-size="12" opacity=".8">/api/* from CloudFront only (IP list + secret header)</text>
+
+          <rect x="380" y="158" width="320" height="250" rx="10" fill="currentColor" fill-opacity=".05" stroke="currentColor" stroke-width="2"/>
+          <text x="394" y="178" font-weight="700">ECS Fargate · 1–3 tasks, autoscaling</text>
+          <rect x="396" y="190" width="288" height="84" rx="8" fill="none" stroke="currentColor"/>
+          <rect x="408" y="206" width="116" height="54" rx="6" fill="currentColor" fill-opacity=".08" stroke="currentColor"/>
+          <text x="466" y="229" text-anchor="middle" font-weight="700">migrate</text>
+          <text x="466" y="247" text-anchor="middle" font-size="12" opacity=".8">init container</text>
+          <rect x="556" y="206" width="116" height="54" rx="6" fill="currentColor" fill-opacity=".08" stroke="currentColor"/>
+          <text x="614" y="229" text-anchor="middle" font-weight="700">api</text>
+          <text x="614" y="247" text-anchor="middle" font-size="12" opacity=".8">NestJS :3000</text>
+          <line x1="524" y1="233" x2="554" y2="233" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <rect x="396" y="290" width="288" height="50" rx="8" fill="none" stroke="currentColor" stroke-dasharray="4 4" opacity=".7"/>
+          <text x="540" y="320" text-anchor="middle" opacity=".75">more tasks when CPU &gt; 60%</text>
+          <text x="540" y="372" text-anchor="middle" font-size="12" opacity=".75">read-only root FS · non-root · rolling deploy</text>
+          <text x="540" y="390" text-anchor="middle" font-size="12" opacity=".75">circuit breaker rolls back failed releases</text>
+
+          <!-- data tier -->
+          <rect x="736" y="52" width="234" height="372" rx="10" fill="none" stroke="#c40d52" stroke-opacity=".6" stroke-dasharray="5 4"/>
+          <text x="750" y="72" opacity=".8">Data subnets · no internet route</text>
+          <rect x="756" y="96" width="196" height="100" rx="8" fill="#c40d52" fill-opacity=".08" stroke="#c40d52" stroke-width="2"/>
+          <text x="854" y="122" text-anchor="middle" font-weight="700">RDS PostgreSQL 16</text>
+          <text x="854" y="142" text-anchor="middle" font-size="12">encrypted · force TLS</text>
+          <text x="854" y="160" text-anchor="middle" font-size="12">master pw auto-rotated</text>
+          <text x="854" y="178" text-anchor="middle" font-size="12">API user: data only</text>
+          <rect x="756" y="236" width="196" height="80" rx="8" fill="#c40d52" fill-opacity=".08" stroke="#c40d52" stroke-width="2"/>
+          <text x="854" y="264" text-anchor="middle" font-weight="700">ElastiCache Valkey 8</text>
+          <text x="854" y="284" text-anchor="middle" font-size="12">TLS + AUTH token</text>
+          <text x="854" y="301" text-anchor="middle" font-size="12">locks · TTL · queues</text>
+
+          <!-- side services -->
+          <rect x="362" y="464" width="180" height="50" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="452" y="486" text-anchor="middle" font-weight="700">Secrets Manager</text>
+          <text x="452" y="504" text-anchor="middle" opacity=".75">3 secrets</text>
+          <rect x="562" y="464" width="156" height="50" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="640" y="486" text-anchor="middle" font-weight="700">ECR</text>
+          <text x="640" y="504" text-anchor="middle" opacity=".75">immutable SHA tags</text>
+          <rect x="756" y="464" width="214" height="50" rx="8" fill="none" stroke="currentColor" stroke-dasharray="4 4"/>
+          <text x="863" y="486" text-anchor="middle" font-weight="700">CloudWatch + SNS</text>
+          <text x="863" y="504" text-anchor="middle" opacity=".75">JSON logs · alarms · budget</text>
+
+          <!-- arrows: user path -->
+          <line x1="130" y1="113" x2="158" y2="113" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <line x1="235" y1="150" x2="235" y2="208" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="243" y="184" font-size="12">/*  signed (OAC)</text>
+          <line x1="310" y1="107" x2="378" y2="107" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <line x1="614" y1="130" x2="614" y2="204" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="622" y="150" font-size="12">:3000</text>
+          <!-- data path -->
+          <path d="M672 222H728V146H754" fill="none" stroke="#c40d52" stroke-width="2.5" marker-end="url(#arA)"/>
+          <path d="M672 246H728V276H754" fill="none" stroke="#c40d52" stroke-width="2.5" marker-end="url(#arA)"/>
+          <!-- ops paths -->
+          <line x1="452" y1="464" x2="452" y2="410" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+          <text x="458" y="452" font-size="12">inject at start</text>
+          <line x1="640" y1="464" x2="640" y2="410" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+          <text x="646" y="452" font-size="12">pull</text>
+          <path d="M700 350H736" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <path d="M736 350H740V440H863V462" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+          <text x="748" y="455" font-size="12">logs</text>
+          <path d="M85 512V540H640V516" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="180" y="534" font-size="12">OIDC role · push image · terraform apply</text>
+        </g>
+      </svg>
+      <figcaption>Magenta arrows are the data path: TLS from the API security group only. Dashed arrows are platform plumbing. The migrate container connects as the admin user and creates the limited user the API runs as.</figcaption>
+    </figure>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>How a request travels</h2>
+      <ol>
+        <li>The browser opens the CloudFront URL over HTTPS; the React build comes from a private S3 bucket.</li>
+        <li>React calls <code>/api/…</code> on the same origin, so there's no CORS. CloudFront forwards it uncached to the ALB, adding a secret header.</li>
+        <li>The ALB checks the source and the header, then picks a healthy Fargate task in either AZ.</li>
+        <li>NestJS queries RDS as <code>cops_app</code> over verified TLS, and Valkey over TLS with a token.</li>
+        <li>Credentials are injected from Secrets Manager when the task starts. They never appear in code, images or Terraform output.</li>
+      </ol>
+    </section>
+    <section class="panel">
+      <h2>Who can reach what</h2>
+      <table class="stack">
+        <thead><tr><th>From → to</th><th>Port</th><th>Allowed by</th></tr></thead>
+        <tbody>
+          <tr><td>Internet → CloudFront</td><td>443</td><td>public, HTTP redirects to HTTPS</td></tr>
+          <tr><td>CloudFront → ALB</td><td>80</td><td>prefix list + secret header</td></tr>
+          <tr><td>ALB → API tasks</td><td>3000</td><td>API SG: source = ALB SG</td></tr>
+          <tr><td>API → RDS, Valkey</td><td>5432, 6379</td><td>data SGs: source = API SG</td></tr>
+          <tr><td>Internet → ALB, tasks</td><td>any</td><td class="no">blocked</td></tr>
+          <tr><td>Internet → RDS, Valkey</td><td>any</td><td class="no">no route at all</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="panel stackwrap">
+    <h2>What each service does, and what full production adds</h2>
+    <table class="stack">
+      <thead><tr><th>Need</th><th>Built</th><th>Why</th><th>Full production</th></tr></thead>
+      <tbody id="svc"></tbody>
+    </table>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Deploy pipeline</h2>
+      <ol>
+        <li>Pull request: build, unit tests, Trivy image scan, <code>terraform validate</code>.</li>
+        <li>Merge to main: GitHub assumes an AWS role through OIDC. No stored keys.</li>
+        <li>The image is pushed to ECR, tagged with the git SHA.</li>
+        <li><code>terraform apply</code> registers a new task definition; ECS rolls tasks, migrations run first.</li>
+        <li>The React build syncs to S3; CloudFront invalidates <code>index.html</code>.</li>
+      </ol>
+    </section>
+    <section class="panel">
+      <h2>Monthly cost if left on</h2>
+      <table>
+        <thead><tr><th>Item</th><th style="text-align:right">USD</th></tr></thead>
+        <tbody id="cost"></tbody>
+      </table>
+      <p class="note">ap-south-1, on-demand, approximate. <code>scripts/destroy.sh</code> between sessions brings it to about $2 per study day.</p>
+    </section>
+  </div>
+</div></main>
+
+<script>
+{
+  const svc = [
+    ['Frontend','S3 + CloudFront, OAC, SPA routing function','Static files at the edge, HTTPS without a domain','Custom domain, ACM, WAF'],
+    ['Entry','ALB across 2 AZs, CloudFront-only','Health checks, rolling targets','HTTPS on the ALB too'],
+    ['API','NestJS on ECS Fargate, 1–3 tasks','No servers; rollback, autoscaling, per-task IAM','Min 2 tasks, private subnets, blue/green'],
+    ['Migrations','Init container + advisory lock','Schema ready before code serves traffic','Same, plus expand/contract discipline'],
+    ['Database','RDS PostgreSQL 16, single-AZ','Transactions and row locks stop overselling','Multi-AZ or Aurora, RDS Proxy, long PITR'],
+    ['Cache','ElastiCache Valkey 8','Redis protocol, cheaper engine, TLS + AUTH','Replica with automatic failover'],
+    ['Secrets','Secrets Manager, RDS-rotated master','Injected at start, audited','App credential rotation, customer KMS keys'],
+    ['Network','Isolated data subnets, no NAT','Saves about $32/mo while staying locked down','NAT or VPC endpoints, private app subnets'],
+    ['Delivery','Terraform + GitHub Actions OIDC','Reproducible, destroyable, keyless CI','Staging env, PR plans, approvals'],
+  ];
+  const cost = [['ALB','~18'],['Public IPv4 (3)','~11'],['RDS t4g.micro + 20 GB','~15'],['Fargate 0.25 vCPU','~9'],['Valkey t4g.micro','~9'],['Secrets, CloudFront, logs','~3'],['Total','~55–65']];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.getElementById('svc').innerHTML = svc.map(r => '<tr>' + r.map((c,i) => `<td>${i===0?'<b>'+esc(c)+'</b>':esc(c)}</td>`).join('') + '</tr>').join('');
+  document.getElementById('cost').innerHTML = cost.map((r,i) => `<tr${i===cost.length-1?' style="font-weight:700"':''}><td>${esc(r[0])}</td><td class="num">${esc(r[1])}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>

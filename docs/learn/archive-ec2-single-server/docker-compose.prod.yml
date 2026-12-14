@@ -1,0 +1,68 @@
+# AWS stack, runs on the EC2 instance.
+#   - images come from ECR (built on the laptop by scripts/push-images.sh)
+#   - Postgres is NOT here: it's Amazon RDS, reached over the VPC with TLS
+#   - values come from .env, written by scripts/load-env-from-ssm.sh
+# Usage on EC2:  docker compose -f docker-compose.prod.yml up -d
+name: cops
+
+services:
+  web:
+    image: ${ECR_REGISTRY}/cops-web:${IMAGE_TAG:-latest}
+    ports:
+      - "80:80"                         # the only port open to the internet (plus 22 for SSH, from your IP)
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped             # come back after crashes and after the instance reboots
+    networks: [frontend]
+    logging: &logging
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }   # stop logs filling the small disk
+
+  api:
+    image: ${ECR_REGISTRY}/cops-api:${IMAGE_TAG:-latest}
+    environment:
+      PORT: 3000
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      DB_HOST: ${DB_HOST:?DB_HOST missing - run scripts/load-env-from-ssm.sh}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-cops}
+      DB_USER: ${DB_USER:?DB_USER missing}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD missing}
+      DB_SSL: ${DB_SSL:-true}
+      DB_POOL_MAX: 5                    # db.t4g.micro allows ~80 connections; keep the pool small
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [frontend, backend]
+    deploy:
+      resources:
+        limits: { memory: 256m }        # t3.micro has 1 GB RAM in total
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks: [backend]
+    deploy:
+      resources:
+        limits: { memory: 128m }
+    logging: *logging
+
+networks:
+  frontend: {}
+  backend:
+    internal: true    # no route to the internet from this network... api still reaches RDS via the frontend network
+
+volumes:
+  redisdata: {}
