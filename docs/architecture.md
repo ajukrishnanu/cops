@@ -85,7 +85,7 @@ everything is encrypted at rest (RDS, Valkey, S3, ECR, Secrets Manager).
 
 | Layer | Choice | Why | Alternatives considered |
 |---|---|---|---|
-| Frontend | **React + Vite** | Standard SPA stack; Vite builds fast static files | Next.js (needs a server for SSR; no SEO need here), Angular |
+| Frontend | **React + Vite + TypeScript** | Standard SPA stack; Vite builds fast static files; types shared in shape with the API catch mistakes at build time | Next.js (needs a server for SSR; no SEO need here), Angular |
 | Frontend hosting | **S3 + CloudFront** | Static files at the edge, ~free at low traffic, HTTPS included, no servers | nginx on EC2/ECS (used locally only), Amplify Hosting |
 | Backend | **NestJS (Node 22, TypeScript)** | Modules, dependency injection, validation pipes, Swagger, Terminus health checks: structure for a team. Versioned `/api/v1`, one response/error envelope, Winston JSON logs with request ids | Express (too unstructured at scale), Spring Boot (strong choice; team stack is JS/TS) |
 | ORM / migrations | **TypeORM** | First-class in Nest; supports transactions and pessimistic locks (`FOR UPDATE`) needed in Part 3; versioned migrations | Prisma (no native row locks), Drizzle, Knex |

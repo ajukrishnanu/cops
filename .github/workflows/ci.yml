@@ -34,7 +34,7 @@ jobs:
       - run: npm run test:e2e
 
   frontend:
-    name: Frontend (build)
+    name: Frontend (typecheck + build)
     runs-on: ubuntu-latest
     defaults:
       run:

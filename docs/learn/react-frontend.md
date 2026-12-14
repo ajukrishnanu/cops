@@ -27,9 +27,36 @@ Client-side routers (React Router) handle `/orders/42` in the browser. On refres
 ## Hosting options compared
 | Option | Pros | Cons |
 |---|---|---|
-| nginx container on EC2 ✅ | one box, also proxies the API | no CDN, single point of failure |
-| S3 + CloudFront 📘 | global CDN, ~free, scales infinitely, HTTPS via ACM | extra setup; API routing via CloudFront behaviours or CORS |
+| nginx container on EC2 (archived Part 1 version; still used locally) | one box, also proxies the API | no CDN, single point of failure |
+| S3 + CloudFront ✅ | global CDN, ~free, scales infinitely, HTTPS via ACM | extra setup; API routing via CloudFront behaviours or CORS |
 | Amplify Hosting / Vercel / Netlify 📘 | git-push deploys, previews | less control, another platform |
+
+## TypeScript ✅
+The frontend is TypeScript (`.tsx` for files with JSX, `.ts` for the rest), same as the backend.
+```
+frontend/
+├─ src/
+│  ├─ main.tsx          mounts <App /> inside <StrictMode>
+│  ├─ App.tsx           page: health table + products table
+│  ├─ api/types.ts      shapes the API returns (envelope, Product, health details)
+│  ├─ api/client.ts     typed fetch helpers: getHealth(), getProducts()
+│  └─ styles.css
+├─ tsconfig.json        browser code (src/): DOM types, jsx: react-jsx, strict
+├─ tsconfig.node.json   vite.config.ts, which runs in Node
+└─ vite.config.ts
+```
+- **Vite does not type-check.** It strips types with esbuild (fast) and builds even if types are wrong. So
+  `npm run build` = `npm run typecheck` (`tsc`, no output files: `noEmit`) **then** `vite build`. CI runs it.
+- **Typing API responses:** `api/types.ts` mirrors the backend's `ApiResponse<T>`. The union
+  `ApiSuccess<T> | ApiError` with `success: true | false` is a **discriminated union**: after
+  `if (!body.success) throw …`, TypeScript knows `body.data` exists.
+- `response.json()` returns `any`; the `as ApiResponse<T>` cast is a *promise*, not a check. 📘 For real
+  runtime validation use `zod`, or generate the types from the backend's Swagger file
+  (`openapi-typescript`), so frontend and backend can never drift apart.
+- Useful strict options used here: `strict`, `noUncheckedIndexedAccess` (array access may be `undefined`),
+  `noUnusedLocals`, `verbatimModuleSyntax` (forces `import type` for type-only imports).
+- Component props are typed inline: `function StatusPill({ status }: { status?: HealthStatus })`.
+- State is typed with generics: `useState<Product[]>([])`, `useState<string | null>(null)`.
 
 ## 📘 Later (Part 3)
 State: React Query / TanStack Query for server data (caching, retries, refetch). Optimistic UI for "add to
