@@ -1,0 +1,6 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is git-ignored)
+aws_region = "ap-south-1"
+project    = "cops"
+
+# Set to your GitHub repo to let GitHub Actions deploy (leave empty to deploy only from your laptop).
+github_repo = "" # e.g. "your-user/cops"
