@@ -1,0 +1,16 @@
+node_modules
+dist
+coverage
+logs
+test
+*.tsbuildinfo
+**/*.spec.ts
+.env
+.env.*
+*.md
+Dockerfile
+.dockerignore
+.prettierrc
+eslint.config.mjs
+create*.js
+generateMigration.js

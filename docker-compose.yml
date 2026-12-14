@@ -1,0 +1,113 @@
+name: cops
+
+# Settings shared by the api and migrate containers (YAML anchors, reused below with <<: *name).
+x-api-env: &api-env
+  NODE_ENV: production
+  APP_VERSION: local
+  LOG_FORMAT: text
+  LOG_LEVEL: debug
+  DB_HOST: postgres                           # service name = DNS name on the compose network
+  DB_PORT: 5432
+  DB_NAME: ${POSTGRES_DB:-cops}
+  DB_SSL: "false"
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+
+x-api-common: &api-common
+  build:
+    context: ./backend
+    args:
+      APP_VERSION: local
+  image: cops-api:local
+  read_only: true                            # root filesystem is read-only, like on ECS
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]                             # drop every Linux capability; Node needs none
+  networks: [backend]
+
+services:
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:8080"              # host:container. Only web is published.
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]                             # nginx writes temp files and its pid here
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+
+  # One-off container that applies DB migrations, then exits (mirrors the ECS init container).
+  migrate:
+    <<: *api-common
+    command: ["node", "dist/libs/migrate.js"]
+    environment:
+      <<: *api-env
+      DB_USER: ${POSTGRES_USER:-cops}                     # owner: may change the schema
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-cops_local_pw}
+      APP_DB_USER: cops_app                               # runtime role that migrate creates
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-cops_app_local_pw}
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *api-common
+    environment:
+      <<: *api-env
+      DB_USER: cops_app                                   # least privilege: data only, no DDL
+      DB_PASSWORD: ${APP_DB_PASSWORD:-cops_app_local_pw}
+    init: true                               # tiny init as PID 1: forwards signals, reaps zombies
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks: [frontend, backend]             # reachable by web, and can reach postgres/redis
+    deploy:
+      resources:
+        limits: { memory: 512m }              # same as the Fargate task size
+    develop:
+      watch:                                  # `docker compose watch`: rebuild when source changes
+        - action: rebuild
+          path: ./backend/src
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cops}
+      POSTGRES_USER: ${POSTGRES_USER:-cops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cops_local_pw}
+    volumes:
+      - pgdata:/var/lib/postgresql/data       # named volume: data survives `down`
+    ports:
+      - "127.0.0.1:${PG_PORT:-5433}:5432"     # psql/DBeaver from this laptop only
+    healthcheck:
+      # $$ escapes $ so the variable is expanded inside the container, not by compose.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+
+  # Valkey = the open-source Redis fork that ElastiCache runs on AWS. Same protocol and commands.
+  redis:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+
+networks:
+  frontend: {}    # web <-> api
+  backend: {}     # api/migrate <-> postgres/redis (web cannot reach the DB)
+
+volumes:
+  pgdata: {}
+  redisdata: {}
