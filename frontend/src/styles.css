@@ -1,0 +1,16 @@
+:root { font-family: system-ui, sans-serif; color: #1f2328; background: #f6f8fa; }
+body { margin: 0; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+header h1 { margin: 0; }
+header p { margin: 4px 0 20px; color: #59636e; }
+.card { background: #fff; border: 1px solid #d1d9e0; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.card h2 { margin: 0 0 12px; font-size: 1.05rem; }
+.row { display: flex; justify-content: space-between; align-items: center; }
+table { width: 100%; border-collapse: collapse; }
+td, th { text-align: left; padding: 6px 4px; border-top: 1px solid #eef1f4; font-size: 0.92rem; }
+.pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: #eef1f4; font-size: 0.8rem; }
+.pill.ok { background: #dafbe1; color: #116329; }
+.pill.bad { background: #ffebe9; color: #a40e26; }
+.err { color: #a40e26; }
+button { border: 1px solid #d1d9e0; background: #f6f8fa; border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+.hint { margin: 10px 0 0; font-size: 0.85rem; }
