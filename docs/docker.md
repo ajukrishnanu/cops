@@ -53,7 +53,7 @@ docker compose down                      # keep data   |   down -v  wipe volumes
 ```
 
 ## Docker on AWS
-Fargate runs the same image with settings from the task definition (`infra/app/ecs.tf`): read-only root
+Fargate runs the same image with settings from the task definition (aws-console-setup.md §10): read-only root
 FS with small writable volumes (`/tmp`, ECS Exec agent dirs), `initProcessEnabled`, container health check
 `node dist/healthcheck.js`, `stopTimeout` 30 s for graceful shutdown, logs to CloudWatch via the `awslogs`
 driver, secrets injected as env vars from Secrets Manager.

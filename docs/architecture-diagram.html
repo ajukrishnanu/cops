@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>COPS architecture</title>
-<meta name="claude:search" content="Architecture overview for a concurrent order processing system on AWS. A large labelled diagram shows CloudFront and S3, an ALB, ECS Fargate tasks with a migration init container, RDS PostgreSQL and ElastiCache in isolated subnets, plus Secrets Manager, ECR, CloudWatch and a GitHub Actions pipeline. Tables cover network exposure, service choices versus full production, the deploy pipeline and monthly cost. Reads like a technical lab poster or solution architecture one-pager.">
+<meta name="claude:search" content="Architecture overview for a concurrent order processing system on AWS. A large labelled diagram shows CloudFront and S3, an ALB, ECS Fargate tasks with a migration init container, RDS PostgreSQL and ElastiCache in isolated subnets, plus Secrets Manager, ECR and CloudWatch, all built by hand in the AWS Console. Tables cover network exposure, service choices versus full production, the deploy pipeline and monthly cost. Reads like a technical lab poster or solution architecture one-pager.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -47,14 +47,14 @@ code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;ov
 </head>
 <body>
 <header class="band top"><div class="wrap">
-  <h1>COPS runs on managed AWS services, built and torn down by Terraform</h1>
+  <h1>COPS runs on managed AWS services, built by hand in the AWS Console</h1>
   <p>Concurrent Order Processing System, Part 1. React on S3 and CloudFront, a NestJS API on ECS Fargate behind an ALB, PostgreSQL on RDS and Valkey on ElastiCache in subnets with no internet route. About $2 per day while it runs.</p>
 </div></header>
 
 <main class="band"><div class="wrap">
   <section class="panel diagram">
     <figure>
-      <svg viewBox="0 0 1000 560" role="img" aria-label="Browser reaches CloudFront over HTTPS. CloudFront serves the React build from a private S3 bucket and forwards /api to an ALB that only accepts CloudFront. The ALB sends traffic to ECS Fargate tasks, where a migrate init container runs before the NestJS api container. The API reaches RDS PostgreSQL and ElastiCache Valkey over TLS in isolated data subnets. Secrets Manager injects credentials, ECR supplies images, logs go to CloudWatch, and GitHub Actions deploys via OIDC.">
+      <svg viewBox="0 0 1000 560" role="img" aria-label="Browser reaches CloudFront over HTTPS. CloudFront serves the React build from a private S3 bucket and forwards /api to an ALB that only accepts CloudFront. The ALB sends traffic to ECS Fargate tasks, where a migrate init container runs before the NestJS api container. The API reaches RDS PostgreSQL and ElastiCache Valkey over TLS in isolated data subnets. Secrets Manager injects credentials, ECR supplies images, logs go to CloudWatch, and you push images from your laptop and roll them out in the Console.">
         <defs>
           <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
           <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c40d52"/></marker>
@@ -64,8 +64,8 @@ code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;ov
           <rect x="20" y="90" width="110" height="46" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
           <text x="75" y="118" text-anchor="middle" font-weight="700">Browser</text>
           <rect x="20" y="462" width="130" height="50" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
-          <text x="85" y="484" text-anchor="middle" font-weight="700">GitHub Actions</text>
-          <text x="85" y="502" text-anchor="middle" opacity=".75">CI → deploy</text>
+          <text x="85" y="484" text-anchor="middle" font-weight="700">You + Console</text>
+          <text x="85" y="502" text-anchor="middle" opacity=".75">manual deploy</text>
 
           <!-- edge -->
           <rect x="160" y="74" width="150" height="76" rx="8" fill="currentColor" fill-opacity=".06" stroke="currentColor" stroke-width="2"/>
@@ -144,7 +144,7 @@ code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;ov
           <path d="M736 350H740V440H863V462" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar)"/>
           <text x="748" y="455" font-size="12">logs</text>
           <path d="M85 512V540H640V516" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
-          <text x="180" y="534" font-size="12">OIDC role · push image · terraform apply</text>
+          <text x="180" y="534" font-size="12">docker push :git-sha · new task definition revision</text>
         </g>
       </svg>
       <figcaption>Magenta arrows are the data path: TLS from the API security group only. Dashed arrows are platform plumbing. The migrate container connects as the admin user and creates the limited user the API runs as.</figcaption>
@@ -159,7 +159,7 @@ code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;ov
         <li>React calls <code>/api/…</code> on the same origin, so there's no CORS. CloudFront forwards it uncached to the ALB, adding a secret header.</li>
         <li>The ALB checks the source and the header, then picks a healthy Fargate task in either AZ.</li>
         <li>NestJS queries RDS as <code>cops_app</code> over verified TLS, and Valkey over TLS with a token.</li>
-        <li>Credentials are injected from Secrets Manager when the task starts. They never appear in code, images or Terraform output.</li>
+        <li>Credentials are injected from Secrets Manager when the task starts. They never appear in code, images or the task definition.</li>
       </ol>
     </section>
     <section class="panel">
@@ -190,11 +190,11 @@ code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;ov
     <section class="panel">
       <h2>Deploy pipeline</h2>
       <ol>
-        <li>Pull request: build, unit tests, Trivy image scan, <code>terraform validate</code>.</li>
-        <li>Merge to main: GitHub assumes an AWS role through OIDC. No stored keys.</li>
-        <li>The image is pushed to ECR, tagged with the git SHA.</li>
-        <li><code>terraform apply</code> registers a new task definition; ECS rolls tasks, migrations run first.</li>
-        <li>The React build syncs to S3; CloudFront invalidates <code>index.html</code>.</li>
+        <li>Every push: GitHub Actions runs lint, unit and e2e tests, and a Trivy image scan.</li>
+        <li>You push the image to ECR, tagged with the git SHA.</li>
+        <li>In the Console, a new task definition revision uses that tag; updating the service rolls tasks, migrations run first.</li>
+        <li>If new tasks keep failing, the circuit breaker rolls back to the previous revision.</li>
+        <li>The React build is uploaded to S3; CloudFront invalidates <code>index.html</code>.</li>
       </ol>
     </section>
     <section class="panel">
@@ -203,7 +203,7 @@ code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;ov
         <thead><tr><th>Item</th><th style="text-align:right">USD</th></tr></thead>
         <tbody id="cost"></tbody>
       </table>
-      <p class="note">ap-south-1, on-demand, approximate. <code>scripts/destroy.sh</code> between sessions brings it to about $2 per study day.</p>
+      <p class="note">ap-south-1, on-demand, approximate. Pausing or tearing it down between sessions brings it to about $2 per study day.</p>
     </section>
   </div>
 </div></main>
@@ -219,7 +219,7 @@ code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;ov
     ['Cache','ElastiCache Valkey 8','Redis protocol, cheaper engine, TLS + AUTH','Replica with automatic failover'],
     ['Secrets','Secrets Manager, RDS-rotated master','Injected at start, audited','App credential rotation, customer KMS keys'],
     ['Network','Isolated data subnets, no NAT','Saves about $32/mo while staying locked down','NAT or VPC endpoints, private app subnets'],
-    ['Delivery','Terraform + GitHub Actions OIDC','Reproducible, destroyable, keyless CI','Staging env, PR plans, approvals'],
+    ['Delivery','Console by hand + GitHub Actions CI','See every setting; tests gate each push','Infrastructure as code, CD with OIDC, approvals'],
   ];
   const cost = [['ALB','~18'],['Public IPv4 (3)','~11'],['RDS t4g.micro + 20 GB','~15'],['Fargate 0.25 vCPU','~9'],['Valkey t4g.micro','~9'],['Secrets, CloudFront, logs','~3'],['Total','~55–65']];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

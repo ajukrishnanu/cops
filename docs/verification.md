@@ -1,9 +1,10 @@
 # Verification and demo checklist
 
-Set once in your shell:
+Set once in your shell (values from your setup notes, see aws-console-setup.md):
 ```bash
-URL=$(terraform -chdir=infra/app output -raw app_url)
-ALB=$(terraform -chdir=infra/app output -raw alb_dns_name)
+URL=https://dxxxx.cloudfront.net        # CloudFront → distribution → Domain name
+ALB=cops-alb-123.ap-south-1.elb.amazonaws.com   # EC2 → Load balancers → cops-alb → DNS name
+DB=cops-db.xxxx.ap-south-1.rds.amazonaws.com    # RDS → cops-db → Endpoint
 ```
 
 ## 1. Application path works
@@ -21,7 +22,7 @@ Open `$URL` in the browser (health card, products) and `$URL/api/docs` (Swagger)
 ## 2. Security works (these must FAIL)
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" http://$ALB/api/health      # timeout/000: ALB only admits CloudFront IPs
-DB=$(terraform -chdir=infra/app output -raw db_endpoint); nc -vz -w 3 $DB 5432    # no route, not public
+nc -vz -w 3 $DB 5432                                                  # no route, not public
 ```
 From inside a task (ECS Exec, see deployment.md):
 ```bash
@@ -42,7 +43,6 @@ the site keeps working.
 
 ## 4. Infrastructure inventory (read-only)
 ```bash
-terraform -chdir=infra/app state list | wc -l
 aws ecs describe-task-definition --task-definition cops-api \
   --query 'taskDefinition.containerDefinitions[].{name:name,readonly:readonlyRootFilesystem,secrets:secrets[].name}'
 aws rds describe-db-instances --db-instance-identifier cops-db \
@@ -57,8 +57,10 @@ aws ecr describe-image-scan-findings --repository-name cops-api --image-id image
 2. **Code and containers** (3 min): NestJS modules (health, products, config validation), the migrate init
    container + advisory lock + least-privilege role, the multi-stage Dockerfile (prod-deps stage, no npm,
    non-root, read-only FS). `docker compose up` locally.
-3. **IaC** (2 min): walk through `infra/app/*.tf` and `terraform plan`. Show bootstrap vs app stacks.
-4. **CI/CD** (2 min): a PR running CI (tests, Trivy, terraform validate), merge, Deploy job with OIDC.
+3. **AWS Console tour** (2 min): VPC subnets and route tables, the security group chain, ECS service
+   (deployments, circuit breaker), task definition, RDS, ElastiCache, CloudFront behaviors.
+4. **CI + deploy** (2 min): a CI run on GitHub (tests, Trivy), then push an image and roll a new task
+   definition revision.
 5. **Proof** (2 min): live site over HTTPS, Swagger, CloudWatch JSON logs, the failing security checks,
    the stop-task demo.
 
@@ -72,5 +74,4 @@ aws ecr describe-image-scan-findings --repository-name cops-api --image-id image
 - [ ] CloudFront behaviors (`/api/*` → ALB, default → S3)
 - [ ] Security group chain (ALB → API → DB/cache)
 - [ ] CloudWatch Logs Insights query on JSON logs, alarms list
-- [ ] GitHub Actions: CI + Deploy runs
-- [ ] `terraform apply` output / `state list`
+- [ ] GitHub Actions: CI run

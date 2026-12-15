@@ -5,8 +5,8 @@ COPS went through two of these. Knowing all three, and the cost and risk of each
 
 | Area | ① Study (archived) | ② Production-shaped (**built now**) | ③ Full production |
 |---|---|---|---|
-| Cost / month | ~$0 (free tier) | ~$55-65, or ~$2/day with destroy | ~$150-400+ |
-| Provisioning | console clicks | **Terraform**, remote state + locking | Terraform + PR plans (Atlantis/HCP), policy checks |
+| Cost / month | ~$0 (free tier) | ~$55-65, or ~$2/day, paused or torn down between sessions | ~$150-400+ |
+| Provisioning | console clicks | **console clicks** with a step-by-step guide | infrastructure as code, changes reviewed in PRs, policy checks |
 | Accounts | 1 account | 1 account, tagged | AWS Organizations: dev / staging / prod accounts, SSO, SCPs |
 | Network | default VPC | custom VPC, 2 AZs, isolated data subnets, SG chain, no NAT | + private app subnets, NAT per AZ or VPC endpoints, flow logs |
 | Edge | Elastic IP, HTTP | **CloudFront** HTTPS (default domain), ALB locked to CloudFront | + Route 53 domain, ACM on ALB (end-to-end TLS), **WAF**, Shield |
@@ -17,9 +17,9 @@ COPS went through two of these. Knowing all three, and the cost and risk of each
 | Async work | — | — (Part 3) | **SQS** FIFO + worker service, DLQ |
 | Secrets | SSM → `.env` on disk | **Secrets Manager** injected into tasks | + rotation for app credentials, KMS CMKs |
 | Containers | non-root | non-root, read-only root FS, no package managers, Trivy in CI, ECR scan, immutable SHA tags | + image signing, admission policies, distroless images |
-| CI/CD | ssh script | **GitHub Actions**, OIDC, CI gates deploy | + staging environment, approvals, smoke/e2e tests, canary analysis |
+| CI/CD | ssh script | **GitHub Actions** CI; manual deploy (push image, new task definition revision) | CD with OIDC role, staging environment, approvals, smoke/e2e tests, canary analysis |
 | Observability | `docker logs` | **CloudWatch** JSON logs, 5 alarms → SNS email, budget | dashboards, tracing (OpenTelemetry/X-Ray), SLOs, on-call paging |
-| Data safety | RDS default backups | 1-day backups, destroyable | tested restores, RPO/RTO defined, AWS Backup |
+| Data safety | RDS default backups | 1-day backups, no deletion protection | tested restores, RPO/RTO defined, AWS Backup |
 
 ## What it takes to go from ② to ③ in COPS
 Mostly variables and small additions; the code doesn't change:
@@ -38,7 +38,7 @@ Mostly variables and small additions; the code doesn't change:
 5. Static content is already served from the CDN, so the origin only handles API calls.
 
 ## Security checklist
-HTTPS everywhere · least-privilege IAM (execution vs task roles, OIDC for CI) · no long-lived keys ·
+HTTPS everywhere · least-privilege IAM (execution vs task roles) · no long-lived keys ·
 data tier with no internet route · secrets in a manager with rotation · parameterised SQL + DTO validation ·
 least-privilege DB user · image and dependency scanning · WAF + rate limits · CloudTrail audit ·
 encryption at rest and in transit · MFA everywhere.

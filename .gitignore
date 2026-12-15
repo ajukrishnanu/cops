@@ -9,14 +9,5 @@ coverage/
 .DS_Store
 npm-debug.log*
 
-# Terraform: commit *.tf and .terraform.lock.hcl; never state, plans or real variable files
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfplan
-crash.log
-terraform.tfvars
-backend.hcl
-
 # winston file logs (LOG_TO_FILE=true)
 logs/

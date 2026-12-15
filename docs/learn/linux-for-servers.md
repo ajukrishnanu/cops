@@ -6,7 +6,7 @@
 ```bash
 chmod 400 ~/.ssh/cops-key.pem                     # ssh refuses keys others can read
 ssh -i ~/.ssh/cops-key.pem ec2-user@<IP>          # Amazon Linux user = ec2-user (Ubuntu = ubuntu)
-scp -i key file ec2-user@<IP>:/opt/cops/          # copy files ✅ used by deploy.sh
+scp -i key file ec2-user@<IP>:/opt/cops/          # copy files ✅ used by the archived deploy-ec2.sh
 ```
 `~/.ssh/config` shortcut 📘:
 ```

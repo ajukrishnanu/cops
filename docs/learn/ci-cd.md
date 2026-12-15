@@ -5,20 +5,19 @@
 ## Terms
 - **CI (Continuous Integration):** every push or PR is built and tested automatically ✅ (`ci.yml`).
 - **CD (Continuous Delivery/Deployment):** every change that passes CI *can* (delivery) or *does*
-  (deployment) go to production automatically ✅ (`deploy.yml` after CI on main).
+  (deployment) go to production automatically 📘. COPS deploys by hand for now (`docs/deployment.md`).
 - **Pipeline:** the ordered stages: lint → test → build → scan → deploy → verify.
 
 ## COPS pipeline ✅
 ```
-PR / push ─► CI: backend build + unit tests │ frontend build │ image build + Trivy scan │ terraform fmt/validate
-main + CI green ─► Deploy (environment "production", optional manual approval)
-                   OIDC → AWS role → scripts/deploy.sh (same script you run locally)
+PR / push ─► CI: backend lint + build + unit/e2e tests │ frontend typecheck + build │ image build + Trivy scan
+deploy     ─► by hand: docker push :<git-sha> → new task definition revision → update ECS service
 ```
-Same script locally and in CI ✅: no "works in CI only" differences.
+Next step 📘: a Deploy workflow that runs after CI on main and does the same three steps with an OIDC role.
 
 ## GitHub Actions basics
 ```yaml
-on: [pull_request, push]        # triggers; also workflow_dispatch (button), workflow_run (after another workflow) ✅, schedule
+on: [pull_request, push]        # triggers; also workflow_dispatch (button), workflow_run (after another workflow), schedule
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -26,23 +25,23 @@ jobs:
       - uses: actions/checkout@v4         # reusable action
       - run: npm ci && npm test           # shell command
 ```
-- Jobs run in parallel unless `needs:`. `concurrency:` ✅ prevents overlapping deploys.
-- `permissions:` ✅: least privilege for the GITHUB_TOKEN; `id-token: write` lets the job request an OIDC token.
-- `vars.X` (non-secret config) ✅ vs `secrets.X` (encrypted). Environments ✅ add protection rules (reviewers, branches).
+- Jobs run in parallel unless `needs:`. `concurrency:` 📘 prevents overlapping deploys.
+- `permissions:` 📘: least privilege for the GITHUB_TOKEN; `id-token: write` lets the job request an OIDC token.
+- `vars.X` (non-secret config) vs `secrets.X` (encrypted). Environments 📘 add protection rules (reviewers, branches).
 - Caching: `setup-node` npm cache ✅, Docker layer cache `cache-from: type=gha` ✅.
 - 📘 Pin third-party actions to a commit SHA for supply-chain safety; Dependabot can update them.
 
-## OIDC instead of access keys ✅
+## OIDC instead of access keys 📘
 Old way: create an IAM user, paste its access keys into GitHub secrets. Keys are long-lived and can leak.
 OIDC: GitHub issues a signed token per run ("repo X, branch main"). AWS trusts GitHub's identity provider
-and lets that token assume a role **only if** the conditions match (`sub = repo:owner/cops:ref:refs/heads/main`) ✅.
+and lets that token assume a role **only if** the conditions match (`sub = repo:owner/cops:ref:refs/heads/main`).
 Credentials last an hour and there's nothing to rotate or leak.
 
 ## Supply-chain and quality gates
-- ✅ Unit tests, ✅ builds, ✅ image vulnerability scan (Trivy fails on fixable HIGH/CRITICAL),
+- ✅ Lint (ESLint), ✅ type-check, ✅ unit + e2e tests, ✅ builds, ✅ image vulnerability scan (Trivy fails on fixable HIGH/CRITICAL),
   ✅ ECR scan on push, ✅ immutable image tags = git SHA (traceability: which commit is running?).
-- 📘 Lint (ESLint), type-check, coverage thresholds, SAST (CodeQL), dependency review, SBOM generation,
-  image signing (cosign), `terraform plan` posted as a PR comment, Infracost.
+- 📘 Coverage thresholds, SAST (CodeQL), dependency review, SBOM generation,
+  image signing (cosign).
 
 ## Deployment strategies
 | Strategy | How | COPS |

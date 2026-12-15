@@ -2,10 +2,10 @@
 
 > ✅ = used in COPS · 📘 = good to know (production / next steps)
 
-**COPS today uses:** IAM (users, roles, OIDC) · VPC (2 AZs, public + isolated data subnets, SG chain) ·
+**COPS today uses:** IAM (users, roles) · VPC (2 AZs, public + isolated data subnets, SG chain) ·
 ECS Fargate · ALB · CloudFront + S3 · RDS PostgreSQL · ElastiCache Valkey · Secrets Manager · ECR ·
 CloudWatch Logs/alarms · SNS · Budgets. The first version (EC2 + Elastic IP + SSM Parameter Store) is in
-`archive-ec2-single-server/`. How each is wired: `docs/infrastructure.md`.
+`archive-ec2-single-server/`. How each is built: `docs/aws-console-setup.md`.
 
 ## 1. Global structure
 - **Region** (`ap-south-1`) = a geographic area with 3+ **Availability Zones** (AZs: separate data centres with
@@ -117,11 +117,9 @@ CloudWatch Logs/alarms · SNS · Budgets. The first version (EC2 + Elastic IP + 
 - Common traps: NAT Gateway, idle Elastic IPs and public IPv4s, forgotten RDS snapshots, EBS volumes left
   after experiments, data transfer out, CloudWatch Logs retention "never expire", Multi-AZ left on.
 
-## 13. Infrastructure as Code 📘 (do this after Part 1)
-- **Terraform** (multi-cloud, HCL, state file), **AWS CDK** (TypeScript → CloudFormation),
-  **CloudFormation** (YAML/JSON, native), Pulumi.
-- Benefits: repeatable, reviewable in PRs, `destroy` cleans everything up, no click-drift.
-- Good exercise: rewrite `aws-console-setup.md` as Terraform and compare.
+## 13. Infrastructure as Code 📘
+COPS is built by hand in the Console so you see every setting. Production teams describe the same resources
+in code (CloudFormation, AWS CDK and similar tools) so environments are repeatable and changes are reviewed.
 
 ## 14. CI/CD 📘
 GitHub Actions: on push → test → build image → push to ECR (OIDC role, no stored keys) → deploy

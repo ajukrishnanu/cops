@@ -9,7 +9,7 @@ Upskilling project in 3 parts:
 
 **Stack:** React (Vite, TypeScript) · NestJS (Node 22, TypeScript, TypeORM) · PostgreSQL 16 · Valkey/Redis · Docker
 **AWS:** CloudFront + S3 · ALB · ECS Fargate · RDS · ElastiCache · Secrets Manager · ECR · CloudWatch
-**Delivery:** Terraform (S3 remote state) · GitHub Actions with OIDC
+**Delivery:** built by hand in the AWS Console ([step-by-step guide](aws-console-setup.md)) · GitHub Actions CI
 
 ## Quick start (local)
 ```bash
@@ -19,12 +19,8 @@ docker compose up --build
 ```
 
 ## Deploy to AWS
-```bash
-cd infra/bootstrap && terraform init && terraform apply && cd ../..   # once
-./scripts/deploy.sh                                                  # build, push, terraform apply, upload site
-./scripts/destroy.sh                                                 # stop paying between study sessions
-```
-Details: [deployment.md](deployment.md).
+1. Build the stack once in the Console: [aws-console-setup.md](aws-console-setup.md).
+2. Ship new versions, roll back, pause or tear down: [deployment.md](deployment.md).
 
 ## Repository layout
 | Path | What |
@@ -32,16 +28,13 @@ Details: [deployment.md](deployment.md).
 | `backend/` | NestJS API: `configs/` (env, server, DB, Winston), `services/` (logger, error filter, response envelope, validation, headers), `middlewares/`, `guards/`, `libs/` (migrations, seeds, migrate runner), `modules/` (core, database, redis, health, products), `type/`, `test/` (e2e). Layout explained in [learn/nestjs.md](learn/nestjs.md#project-layout-) |
 | `frontend/` | React + TypeScript app (`src/api/` typed API client); Dockerfile + nginx used for local dev only |
 | `docker-compose.yml` | local stack: web, api, migrate, postgres, valkey |
-| `infra/bootstrap/` | Terraform: state bucket, ECR, GitHub OIDC role |
-| `infra/app/` | Terraform: VPC, ALB, ECS, RDS, ElastiCache, CloudFront/S3, secrets, alarms |
-| `scripts/` | `deploy.sh`, `destroy.sh` |
-| `.github/workflows/` | `ci.yml` (build, test, Trivy, terraform validate), `deploy.yml` (OIDC deploy) |
+| `.github/workflows/` | `ci.yml` (lint, build, unit + e2e tests, frontend typecheck, image build + Trivy scan) |
 | `docs/` | project documentation (below) |
 | `docs/learn/` | personal study notes |
 
 ## Documentation
 - [Architecture, service choices, cost](architecture.md) · [diagram page](architecture-diagram.html)
-- [Infrastructure (Terraform) file by file](infrastructure.md)
+- [AWS Console setup, step by step](aws-console-setup.md)
 - [Deployment, operations, rollback, teardown](deployment.md)
 - [How Docker is used here](docker.md)
 - [Verification and demo checklist](verification.md)

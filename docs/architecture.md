@@ -36,7 +36,7 @@ flowchart LR
   sm[[Secrets Manager<br/>RDS master pw: auto-rotated<br/>app DB pw, cache token]] -. "injected at task start" .-> ecs
   ecr[(ECR · immutable tags)] -. "pull image" .-> ecs
   ecs -. "JSON logs" .-> cw[[CloudWatch Logs + alarms → SNS email]]
-  gh([GitHub Actions]) -- "OIDC role → build, push, terraform apply" --> ecr
+  dev([You: docker push + Console]) -- "image :git-sha" --> ecr
 ```
 
 ### Request flow
@@ -48,20 +48,20 @@ flowchart LR
    load-balances across healthy **Fargate** tasks in two AZs.
 4. The NestJS API talks to **RDS PostgreSQL** (TLS, verified with the RDS CA bundle) as the least-privilege
    `cops_app` user, and to **ElastiCache Valkey** over TLS with an AUTH token.
-5. Credentials never appear in code, images, the task definition or Terraform output. ECS injects them from
+5. Credentials never appear in code, images or the task definition. ECS injects them from
    **Secrets Manager** when a task starts.
 
 ### Deploy flow
 ```
-git push main → CI (build, unit tests, Trivy image scan, terraform validate)
-             → Deploy (GitHub OIDC → AWS role, no stored keys)
+git push → CI (lint, build, unit + e2e tests, Trivy image scan)
+manual deploy (deployment.md):
                  1. docker build → ECR :<git-sha>  (immutable tag)
-                 2. terraform apply -var api_image_tag=<sha>
-                      → new task definition → ECS rolling deploy:
+                 2. Console: new task definition revision with that tag → update service
+                      → ECS rolling deploy:
                         new task: migrate container (advisory lock, migrations, ensure cops_app role)
                                   → api container → ALB health checks pass → old task drained
                         failure → circuit breaker rolls back to the previous task definition
-                 3. React build → S3 → CloudFront invalidation of index.html
+                 3. React build → upload to S3 → CloudFront invalidation of index.html
 ```
 
 ## 2. Network and security layers
@@ -95,20 +95,20 @@ everything is encrypted at rest (RDS, Valkey, S3, ECR, Secrets Manager).
 | Cache / locks / queue | **ElastiCache Valkey 8** | Redis-compatible, ~20% cheaper than Redis OSS on AWS, TLS + AUTH, TTL keys for reservation expiry | Redis OSS engine, SQS (will add for durable order queues) |
 | Secrets | **Secrets Manager** | Native ECS injection, rotation (RDS master), audit via CloudTrail | SSM Parameter Store (cheaper, no rotation; used in the archived version) |
 | Images | **ECR** (immutable tags) | IAM auth, scan on push, lifecycle cleanup | Docker Hub, GHCR |
-| IaC | **Terraform** (S3 state with native locking) | Reproducible, reviewable, `destroy` between study sessions; most in-demand IaC skill | AWS CDK (TypeScript), CloudFormation, Pulumi |
-| CI/CD | **GitHub Actions + OIDC** | No long-lived AWS keys; CI gates the deploy | CodePipeline/CodeBuild, Jenkins |
+| Provisioning | **AWS Console, by hand** ([guide](aws-console-setup.md)) | Study goal: see and configure every setting of every service yourself | Infrastructure as code (CloudFormation, AWS CDK): repeatable and reviewable; the production choice |
+| CI | **GitHub Actions** | Lint, tests and image scan on every push; free for this size | CodePipeline/CodeBuild, Jenkins |
 | Observability | **CloudWatch** Logs (JSON) + alarms + SNS, AWS Budgets | Built in; Logs Insights can query JSON fields | Datadog, Grafana stack, OpenTelemetry + X-Ray (next step) |
 
 ## 4. Production-shaped vs full production
-What's built, and what a real production launch would add (each is a variable or a small change):
+What's built, and what a real production launch would add:
 
 | Area | Built (production-shaped) | Full production |
 |---|---|---|
 | App subnets | public subnets with public IPs, SG-locked (saves the ~$32/mo NAT gateway) | private subnets + NAT gateway or VPC endpoints |
-| Availability | 1 task min (autoscale to 3), single-AZ RDS and Valkey | `api_min_count = 2`, `db_multi_az = true`, Valkey replica + failover |
+| Availability | 1 task min (autoscale to 3), single-AZ RDS and Valkey | min 2 tasks, Multi-AZ RDS, Valkey replica + failover |
 | Edge | CloudFront default domain, ALB on HTTP behind it | custom domain (Route 53), ACM certs on CloudFront **and** ALB (end-to-end TLS), AWS WAF |
 | Data safety | 1-day backups, no final snapshot, deletion protection off | 7-35 day PITR, final snapshot, deletion protection, cross-region backup copies |
-| CI permissions | deploy role = AdministratorAccess, restricted to `main` of one repo | scoped deploy policy, separate read-only plan role for PRs, manual approval environment |
+| Provisioning and deploys | Console clicks, manual deploys | infrastructure as code, CD pipeline (GitHub Actions with OIDC role → ECS), approvals |
 | Environments | one (`study`) | dev / staging / prod, ideally separate AWS accounts |
 | Observability | logs + 5 alarms | dashboards, tracing (OpenTelemetry/X-Ray), Container Insights, on-call paging |
 
@@ -133,5 +133,5 @@ What's built, and what a real production launch would add (each is a variable or
 | CloudFront, S3, ECR, CloudWatch, SNS | ~$1-3 |
 | **Total** | **~$55-65 (≈ $2 per day)** |
 
-`./scripts/destroy.sh` deletes the app stack between study sessions. The bootstrap stack (state bucket +
-ECR) costs cents, so a full re-deploy takes ~20 minutes and costs only the hours it runs.
+Between study sessions, pause it (ECS to 0 tasks, stop RDS: ~$1/day left for the ALB and Valkey) or tear it
+down completely: [deployment.md §5](deployment.md#5-stop-paying-between-study-sessions).
