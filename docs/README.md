@@ -34,6 +34,7 @@ docker compose up --build
 
 ## Documentation
 - [Architecture, service choices, cost](architecture.md) · [diagram page](architecture-diagram.html)
+- [ER, use case and sequence diagrams](diagrams.md)
 - [AWS Console setup, step by step](aws-console-setup.md)
 - [Deployment, operations, rollback, teardown](deployment.md)
 - [How Docker is used here](docker.md)

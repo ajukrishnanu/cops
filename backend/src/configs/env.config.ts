@@ -43,6 +43,13 @@ export class EnvironmentVariables {
   @IsString()
   CORS_ORIGINS?: string;
 
+  // How many proxies in front of the API append to X-Forwarded-For: 1 locally (nginx),
+  // 2 on AWS (CloudFront, then the ALB). Express uses it to find the real client IP for req.ip.
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  TRUST_PROXY_HOPS: number = 1;
+
   @IsString()
   DB_HOST: string;
 

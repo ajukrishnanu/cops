@@ -61,7 +61,20 @@ aws ecs execute-command --cluster cops --task "$TASK" --container api --interact
 with `node -e` and `pg` (example in verification.md §2).
 
 ## 5. Stop paying between study sessions
-Two options.
+**Scripted** ([scripts/aws-dev.sh](../scripts/aws-dev.sh), needs the AWS CLI and `jq`):
+
+| Command | Does | Left billed |
+|---|---|---|
+| `scripts/aws-dev.sh status` | shows RDS, cache, ALB, ECS, targets, CloudFront | — |
+| `scripts/aws-dev.sh pause` | ECS to 0 tasks, stops RDS | ALB + cache, ~$1.2/day |
+| `scripts/aws-dev.sh stop` | pause, then **deletes** the ALB and the cache | storage and secrets, a few $/month |
+| `scripts/aws-dev.sh start` | recreates/starts whatever is missing, then 1 API task (~15–20 min after `stop`) | — |
+
+`stop` saves the ALB's `X-Origin-Verify` value in SSM Parameter Store `/cops/origin-secret` (free) so
+`start` can rebuild the rule. A recreated ALB has a new DNS name: `start` updates the CloudFront origin, and
+registers a new task definition revision if the cache endpoint changed.
+
+By hand in the Console, two options.
 
 **A. Pause (about 10 minutes to resume).** Keeps the setup, cuts most of the cost:
 - ECS service → Update → desired tasks **0** (and set auto scaling min to 0).

@@ -11,6 +11,7 @@ then what's **good to know but not used here** (📘), plus cheat sheets and int
 | 2 | [docker-compose.md](docker-compose.md) | how the local stack is wired |
 | 3 | [networking-basics.md](networking-basics.md) | IPs, ports, DNS, HTTP, TLS, reverse proxy, CORS |
 | 4 | [aws.md](aws.md) | IAM, VPC, ECS, ALB, CloudFront, RDS, ElastiCache, Secrets Manager, costs |
+| 4b | [aws-setup-explained.md](aws-setup-explained.md) | every Console setup step: what it builds, why each value, what breaks if wrong |
 | 5 | [ci-cd.md](ci-cd.md) | GitHub Actions, OIDC, rolling deploys, rollbacks, DB migrations in CD |
 | 6 | [production-vs-study.md](production-vs-study.md) | study vs production-shaped vs full production |
 | 7 | [nestjs.md](nestjs.md) | modules, DI, pipes, TypeORM, Terminus, testing |

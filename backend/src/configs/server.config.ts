@@ -38,7 +38,8 @@ export class ServerConfigService {
   // Public so e2e tests run requests through exactly the same pipeline.
   applyHttpPipeline(app: NestExpressApplication): void {
     app.useLogger(this.logger);
-    app.set('trust proxy', 1); // one hop: the ALB (or nginx locally) sets X-Forwarded-For
+    // Proxies in front of the API (TRUST_PROXY_HOPS): 1 = nginx locally, 2 = CloudFront + ALB on AWS.
+    app.set('trust proxy', this.config.get('TRUST_PROXY_HOPS', { infer: true }));
     app.disable('x-powered-by');
 
     setHeaders(app);
