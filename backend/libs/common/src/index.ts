@@ -8,6 +8,7 @@ export * from './guards/role/roles.decorator';
 export * from './guards/role/roles.guard';
 export * from './middlewares/requestId.middleware';
 export * from './modules/core/core.module';
+export * from './modules/debug/debug.module';
 export * from './modules/health/health.indicators';
 export * from './modules/redis/redis.module';
 export * from './services/cors.service';

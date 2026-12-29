@@ -33,7 +33,11 @@ x-api-common: &api-common
 
 services:
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:                                   # baked into the JS bundle at build time
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}  # browser error tracking; empty = off (set it in ./.env)
+        VITE_SENTRY_ENVIRONMENT: local
     logging: *default-logging
     ports:
       - "${WEB_PORT:-8080}:8080"              # host:container. Only web is published.
@@ -69,6 +73,7 @@ services:
       # OpenTelemetry: traces, metrics and logs go over OTLP/HTTP to the lgtm container.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
       OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-false}
+      DEBUG_ROUTES_ENABLED: "true"                        # /api/v1/debug/error|http-500|slow, local only
     init: true                               # tiny init as PID 1: forwards signals, reaps zombies
     depends_on:
       products-migrate:

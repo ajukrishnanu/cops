@@ -39,6 +39,12 @@ export class EnvironmentVariables {
   @IsBoolean()
   SWAGGER_ENABLED: boolean = true;
 
+  // Adds /api/v1/debug/* routes that throw or respond slowly, to see errors and slow requests in Grafana/Tempo/Loki.
+  // Never enable in production.
+  @Transform(toBool)
+  @IsBoolean()
+  DEBUG_ROUTES_ENABLED: boolean = false;
+
   @IsOptional()
   @IsString()
   CORS_ORIGINS?: string;

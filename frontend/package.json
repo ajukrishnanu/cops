@@ -10,10 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@sentry/react": "^10.78.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@sentry/vite-plugin": "^5.4.1",
     "@types/node": "^22.20.8",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",

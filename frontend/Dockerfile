@@ -6,6 +6,15 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
+# Build-time settings baked into the JS bundle (see src/sentry.ts). Empty DSN = Sentry off.
+ARG VITE_SENTRY_DSN=""
+ARG VITE_SENTRY_ENVIRONMENT=local
+ARG VITE_SENTRY_TRACES_SAMPLE_RATE=1
+ARG VITE_APP_VERSION=local
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN \
+    VITE_SENTRY_ENVIRONMENT=$VITE_SENTRY_ENVIRONMENT \
+    VITE_SENTRY_TRACES_SAMPLE_RATE=$VITE_SENTRY_TRACES_SAMPLE_RATE \
+    VITE_APP_VERSION=$VITE_APP_VERSION
 COPY . .
 RUN npm run build
 

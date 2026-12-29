@@ -1,6 +1,12 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { CoreModule, RedisModule, RequestIdMiddleware, RolesGuard } from '@cops/common';
+import {
+  CoreModule,
+  DebugModule,
+  RedisModule,
+  RequestIdMiddleware,
+  RolesGuard,
+} from '@cops/common';
 import { TelemetryModule } from '@cops/telemetry';
 import { DatabaseModule } from './database.module';
 import { HealthModule } from './health/health.module';
@@ -16,6 +22,7 @@ export const PRODUCTS_APP = { serviceName: 'cops-products', title: 'COPS Product
     RedisModule,
     HealthModule,
     ProductsModule,
+    DebugModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: RolesGuard }],
 })
