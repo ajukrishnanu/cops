@@ -2,7 +2,9 @@
   "compilerOptions": {
     "module": "commonjs",
     "target": "ES2023",
-    "lib": ["ES2023"],
+    "lib": [
+      "ES2023"
+    ],
     "declaration": false,
     "removeComments": true,
     "emitDecoratorMetadata": true,
@@ -16,6 +18,14 @@
     "strict": true,
     "strictPropertyInitialization": false,
     "forceConsistentCasingInFileNames": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@cops/common": [
+        "./libs/common/src"
+      ],
+      "@cops/common/*": [
+        "./libs/common/src/*"
+      ]
+    }
   }
 }

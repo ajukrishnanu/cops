@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1.7
-# NestJS API image. Same image runs locally (compose) and on AWS (ECS Fargate).
+# One Dockerfile for every NestJS service in the monorepo: pick the service with --build-arg APP=<name>
+# (a project in nest-cli.json). Same image runs locally (compose) and on AWS (ECS Fargate).
 
 ARG NODE_VERSION=22
+ARG APP=products
 
 # ---- base: shared starting point ----
 FROM node:${NODE_VERSION}-alpine AS base
@@ -15,9 +17,17 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 
 # ---- build: compile TS -> JS ----
 FROM deps AS build
-COPY tsconfig.json tsconfig.build.json nest-cli.json ./
-COPY src ./src
-RUN npm run build
+ARG APP
+COPY tsconfig.json nest-cli.json ./
+COPY libs ./libs
+COPY apps ./apps
+RUN npx nest build ${APP}
+# Stable entry points, whatever the service: dist/main.js, dist/healthcheck.js and (Postgres services)
+# dist/libs/migrate.js. They are symlinks into the compiled tree; Node resolves imports from the real file.
+RUN mkdir -p out && cp -r dist/apps/${APP}/. out/ \
+ && ln -s apps/${APP}/src/main.js out/main.js \
+ && ln -s libs/common/src/healthcheck.js out/healthcheck.js \
+ && if [ -f out/apps/${APP}/src/db/migrate.js ]; then ln -s ../apps/${APP}/src/db/migrate.js out/libs/migrate.js; fi
 
 # ---- prod-deps: a clean install of production dependencies only ----
 # --omit=optional: TypeORM lists ts-node/typescript as optional peers (for its CLI); npm marks them
@@ -28,11 +38,12 @@ RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --omit=optional
 
 # ---- runtime: only what is needed to run ----
 FROM base AS runtime
+ARG APP
 ARG APP_VERSION=dev
 ENV NODE_ENV=production \
     APP_VERSION=${APP_VERSION} \
     PORT=3000
-LABEL org.opencontainers.image.title="cops-api" \
+LABEL org.opencontainers.image.title="cops-${APP}" \
       org.opencontainers.image.revision="${APP_VERSION}"
 
 # The app is started with plain `node`; package managers are not needed at runtime (less to attack).
@@ -46,7 +57,7 @@ ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pe
 # Files stay owned by root and are only readable by the app user: the app cannot modify its own code.
 COPY --from=prod-deps /app/package.json ./
 COPY --from=prod-deps /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
+COPY --from=build /app/out ./dist
 
 USER node
 EXPOSE 3000

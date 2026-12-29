@@ -74,7 +74,7 @@ The ECS execution role already allows `secret:rds!db-*`, so no IAM change is nee
 
 **2.1 Build and push the image (terminal: the Console can't build images)**
 
-The code change is in `backend/src/configs/server.config.ts` and `env.config.ts`: Express now trusts
+The code change is in `backend/libs/common/src/configs/server.config.ts` and `env.config.ts`: Express now trusts
 `TRUST_PROXY_HOPS` proxies (default 1 for nginx locally). Commit it first: ECR tags are immutable and the tag is the
 commit hash.
 ```bash

@@ -71,7 +71,7 @@ ss -ltnp               # what is listening locally, and which process
 dig name / nslookup    # DNS
 traceroute host        # path
 ping host              # ICMP (often blocked on AWS by SG; not a reliable test)
-docker exec api wget -qO- http://redis:6379   # test from inside the container network
+docker compose exec products wget -qO- http://redis:6379   # test from inside the container network
 ```
 Troubleshooting order: DNS resolves? → port reachable (SG/firewall)? → service listening on the right
 interface? → app-level error (logs)?

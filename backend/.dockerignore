@@ -2,7 +2,7 @@ node_modules
 dist
 coverage
 logs
-test
+**/test
 *.tsbuildinfo
 **/*.spec.ts
 .env

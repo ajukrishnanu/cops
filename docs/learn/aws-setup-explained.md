@@ -226,7 +226,7 @@ own:
 - **`cops_admin`** (master) is used only by the `migrate` container. It can create and drop tables.
 - **`cops_app`** is used by the running API. On every deploy, the migrate container creates or updates this
   role from the `cops/db-app` secret and grants it only `SELECT, INSERT, UPDATE, DELETE` (see
-  `backend/src/libs/migrate.ts`).
+  `backend/libs/common/src/database/migrate-runner.ts`).
 
 If the API had an SQL injection bug, the attacker could read or change rows, but couldn't `DROP TABLE` or
 create new tables. The study exercise "connect as cops_app and try DROP TABLE" shows this.

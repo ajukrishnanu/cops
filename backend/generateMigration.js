@@ -8,6 +8,6 @@ if (!name || !/^[A-Za-z][A-Za-z0-9]*$/.test(name)) {
 }
 
 execSync(
-  `npx typeorm-ts-node-commonjs migration:generate -d ./src/libs/migration.ts ./src/libs/migration/${name}`,
+  `npx ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:generate -d ./apps/products/src/db/migration.ts ./apps/products/src/db/migration/${name}`,
   { stdio: 'inherit' },
 );

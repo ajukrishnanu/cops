@@ -40,13 +40,13 @@ Same API image everywhere: only environment variables differ (12-factor).
 - **YAML anchors** (`x-api-common`, `x-api-env`) share build and env settings between `api` and `migrate`.
 - **Hardening locally, matching ECS:** `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges`,
   `init: true`, 512 MB memory limit = Fargate task size.
-- **Live rebuild:** `docker compose watch` rebuilds the API when `backend/src` changes.
+- **Live rebuild:** `docker compose watch` rebuilds a service when `backend/apps/<service>` or `backend/libs` changes.
 
 ## Commands
 ```bash
 docker compose up --build -d             # http://localhost:8080 , Swagger at /api/docs
-docker compose logs -f api migrate
-docker compose run --rm migrate          # run migrations again (idempotent)
+docker compose logs -f products products-migrate
+docker compose run --rm products-migrate # run migrations again (idempotent)
 docker compose exec postgres psql -U cops -d cops
 docker compose watch                     # rebuild api on source change
 docker compose down                      # keep data   |   down -v  wipe volumes

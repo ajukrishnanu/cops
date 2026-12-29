@@ -27,7 +27,7 @@ docker compose up --build
 |---|---|
 | `backend/` | NestJS API: `configs/` (env, server, DB, Winston), `services/` (logger, error filter, response envelope, validation, headers), `middlewares/`, `guards/`, `libs/` (migrations, seeds, migrate runner), `modules/` (core, database, redis, health, products), `type/`, `test/` (e2e). Layout explained in [learn/nestjs.md](learn/nestjs.md#project-layout-) |
 | `frontend/` | React + TypeScript app (`src/api/` typed API client); Dockerfile + nginx used for local dev only |
-| `docker-compose.yml` | local stack: web, api, migrate, postgres, valkey |
+| `docker-compose.yml` | local stack: web, products, products-migrate, postgres, valkey |
 | `.github/workflows/` | `ci.yml` (lint, build, unit + e2e tests, frontend typecheck, image build + Trivy scan) |
 | `docs/` | project documentation (below) |
 | `docs/learn/` | personal study notes |

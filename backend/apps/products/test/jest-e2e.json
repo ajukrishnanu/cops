@@ -1,0 +1,22 @@
+{
+  "moduleFileExtensions": [
+    "js",
+    "json",
+    "ts"
+  ],
+  "rootDir": "../../..",
+  "testEnvironment": "node",
+  "testRegex": ".e2e-spec.ts$",
+  "transform": {
+    "^.+\\.ts$": "ts-jest"
+  },
+  "setupFiles": [
+    "<rootDir>/apps/products/test/setup-env.ts"
+  ],
+  "roots": [
+    "<rootDir>/apps/products/test"
+  ],
+  "moduleNameMapper": {
+    "^@cops/common(|/.*)$": "<rootDir>/libs/common/src$1"
+  }
+}

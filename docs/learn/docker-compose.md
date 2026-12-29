@@ -72,9 +72,9 @@ Compose is still one host: no self-healing across machines. That's what ECS/K8s 
 docker compose up -d --build          # build if needed, start detached
 docker compose ps                     # status + health
 docker compose logs -f api            # follow logs of one service
-docker compose exec api sh            # shell into running container
+docker compose exec products sh          # shell into running container
 docker compose run --rm api <cmd>     # one-off container
-docker compose restart api
+docker compose restart products
 docker compose pull                   # pull newer images (prod)
 docker compose config                 # show final merged YAML with variables filled in
 docker compose down                   # stop + remove containers & networks (volumes kept)

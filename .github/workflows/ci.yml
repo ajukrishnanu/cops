@@ -58,6 +58,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: backend
+          build-args: APP=products
           platforms: linux/amd64
           tags: cops-api:ci
           load: true

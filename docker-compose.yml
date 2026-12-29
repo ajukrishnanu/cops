@@ -1,6 +1,6 @@
 name: cops
 
-# Settings shared by the api and migrate containers (YAML anchors, reused below with <<: *name).
+# Settings shared by the products and products-migrate containers (YAML anchors, reused below with <<: *name).
 x-api-env: &api-env
   NODE_ENV: production
   APP_VERSION: local
@@ -13,12 +13,19 @@ x-api-env: &api-env
   REDIS_HOST: redis
   REDIS_PORT: 6379
 
+# Cap Docker's json-file logs per container (default: one file that grows forever).
+x-logging: &default-logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 x-api-common: &api-common
   build:
     context: ./backend
     args:
+      APP: products                          # which monorepo app to build (backend/apps/<APP>)
       APP_VERSION: local
-  image: cops-api:local
+  image: cops-products:local
+  logging: *default-logging
   read_only: true                            # root filesystem is read-only, like on ECS
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]                             # drop every Linux capability; Node needs none
@@ -27,10 +34,11 @@ x-api-common: &api-common
 services:
   web:
     build: ./frontend
+    logging: *default-logging
     ports:
       - "${WEB_PORT:-8080}:8080"              # host:container. Only web is published.
     depends_on:
-      api:
+      products:
         condition: service_healthy
     read_only: true
     tmpfs: [/tmp]                             # nginx writes temp files and its pid here
@@ -38,7 +46,7 @@ services:
     networks: [frontend]
 
   # One-off container that applies DB migrations, then exits (mirrors the ECS init container).
-  migrate:
+  products-migrate:
     <<: *api-common
     command: ["node", "dist/libs/migrate.js"]
     environment:
@@ -52,7 +60,7 @@ services:
       postgres:
         condition: service_healthy
 
-  api:
+  products:
     <<: *api-common
     environment:
       <<: *api-env
@@ -60,7 +68,7 @@ services:
       DB_PASSWORD: ${APP_DB_PASSWORD:-cops_app_local_pw}
     init: true                               # tiny init as PID 1: forwards signals, reaps zombies
     depends_on:
-      migrate:
+      products-migrate:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
@@ -71,7 +79,9 @@ services:
     develop:
       watch:                                  # `docker compose watch`: rebuild when source changes
         - action: rebuild
-          path: ./backend/src
+          path: ./backend/apps/products
+        - action: rebuild
+          path: ./backend/libs
 
   postgres:
     image: postgres:16-alpine

@@ -14,50 +14,49 @@ config, testing and docs. It's heavily inspired by Angular and similar in spirit
 | Validation, config, docs, health checks are DIY | First-party packages: `ValidationPipe`, `@nestjs/config`, `@nestjs/swagger`, `@nestjs/terminus` |
 | Testing means mocking `require`s | `Test.createTestingModule` swaps any provider for a mock ✅ |
 
-## Project layout ✅
-COPS follows a common company template (folders by *kind* of code, business features under `modules/`):
+## Project layout ✅ (Nest monorepo)
+`backend/` is a **Nest monorepo**: one `package.json`, one `node_modules`, several deployable apps under
+`apps/` and shared code under `libs/`. Apps import shared code as `@cops/common` (a `paths` alias in
+`tsconfig.json`; `nest build` rewrites it to relative paths in the output, Jest maps it with `moduleNameMapper`).
 ```
 backend/
-├─ src/
-│  ├─ main.ts                   2 lines: create app, ServerConfigService.configure(app)
-│  ├─ healthcheck.ts            tiny HTTP probe for Docker / ECS health checks
-│  ├─ configs/                  how things are set up
-│  │  ├─ env.config.ts          env var class + validateEnv (fail fast on bad config)
-│  │  ├─ server.config.ts       ServerConfigService: headers, CORS, prefix, versioning, pipes, filters, Swagger, listen
-│  │  ├─ db.config.ts           buildDbConfig(): Postgres options shared by app, migrate runner and TypeORM CLI
-│  │  └─ winston.config.ts      log formats (pretty console vs JSON) and transports
-│  ├─ constants/global.ts       prefix, default version, paging limits, sensitive field names
-│  ├─ middlewares/              runs before routing (requestId.middleware.ts)
-│  ├─ guards/role/              @Roles() decorator + RolesGuard (registered globally, inactive until auth exists)
-│  ├─ services/                 cross-cutting pieces (not business logic)
-│  │  ├─ winston.logger.ts      Nest LoggerService backed by Winston, adds requestId to every line
-│  │  ├─ requestContext.service.ts  AsyncLocalStorage holding the current request id
-│  │  ├─ entryExitLog.service.ts    interceptor: "request" / "response" log lines with duration
-│  │  ├─ responseHandler.service.ts interceptor: { success, data, meta } envelope + @RawResponse()
-│  │  ├─ httpException.filter.ts    filter: every error becomes { success: false, message, errorDetail?, requestId }
-│  │  ├─ validation.service.ts      ValidationPipe that answers 422 with a flat list of messages
-│  │  ├─ setHeaders.service.ts      helmet security headers, strict CSP, Cache-Control: no-store
-│  │  └─ cors.service.ts            CORS off unless CORS_ORIGINS is set
-│  ├─ libs/                     database tooling
-│  │  ├─ migration.ts / seeding.ts  DataSources for the TypeORM CLI (tables schema_migrations / schema_seeds)
-│  │  ├─ migration/             schema migrations
-│  │  ├─ seeding/               demo/reference data
-│  │  └─ migrate.ts             migrate container entry: lock → migrations → seeds → cops_app role
-│  ├─ modules/
-│  │  ├─ appModule/             root module: imports everything, global guard, middleware
-│  │  ├─ core/                  @Global: ConfigModule, WinstonLogger, ServerConfigService
-│  │  ├─ database/              TypeORM connection
-│  │  ├─ redis/                 @Global REDIS_CLIENT
-│  │  ├─ health/                /api/health, /api/health/live
-│  │  └─ products/              entity, dto/, service, controller, module, spec
-│  └─ type/                     shared types: enums/, interfaces/, dto/ (PaginationQueryDto)
-├─ test/                        e2e tests (supertest) + setup-env.ts
-├─ createMigration.js · generateMigration.js · createSeeding.js   npm-script helpers
-├─ eslint.config.mjs · .prettierrc · nest-cli.json · tsconfig*.json · Dockerfile
+├─ apps/
+│  └─ products/                 one deployable service (more follow: auth, users, orders, payments)
+│     ├─ tsconfig.app.json      build settings for this app (outDir dist/apps/products)
+│     ├─ src/
+│     │  ├─ main.ts             2 lines: create app, ServerConfigService.configure(app)
+│     │  ├─ app.module.ts       root module: CoreModule.forRoot({ serviceName, title }), global guard, middleware
+│     │  ├─ database.module.ts  TypeORM connection for this service's own database
+│     │  ├─ health/             /api/health, /api/health/live (picks which indicators this service needs)
+│     │  ├─ products/           entity, dto/, service, controller, module, spec
+│     │  └─ db/
+│     │     ├─ postgres.ts      this service's buildPostgresConfig({ entities, applicationName })
+│     │     ├─ migration.ts / seeding.ts  DataSources for the TypeORM CLI (tables schema_migrations / schema_seeds)
+│     │     ├─ migration/ · seeding/      schema migrations · demo/reference data
+│     │     └─ migrate.ts       migrate container entry: calls runMigrate() from the shared lib
+│     └─ test/                  e2e tests (supertest) + setup-env.ts
+├─ libs/
+│  └─ common/src/               @cops/common: everything every service shares (index.ts is the public surface)
+│     ├─ configs/               env.config.ts (validateEnv), server.config.ts (ServerConfigService), winston.config.ts
+│     ├─ constants/global.ts    prefix, default version, paging limits, sensitive fields, APP_INFO token
+│     ├─ database/              postgres.config.ts (buildPostgresConfig) · migrate-runner.ts (lock → migrations → seeds → app role)
+│     ├─ middlewares/           requestId.middleware.ts
+│     ├─ guards/role/           @Roles() decorator + RolesGuard
+│     ├─ modules/               core/ (@Global ConfigModule, WinstonLogger, ServerConfigService) · redis/ · health/ indicators
+│     ├─ services/              winston.logger, requestContext, entryExitLog, responseHandler, httpException.filter,
+│     │                         validation, setHeaders, cors
+│     ├─ type/                  enums/, interfaces/, dto/ (PaginationQueryDto)
+│     └─ healthcheck.ts         tiny HTTP probe for Docker / ECS health checks
+├─ createMigration.js · generateMigration.js · createSeeding.js   npm-script helpers (products app)
+├─ eslint.config.mjs · .prettierrc · nest-cli.json (projects list) · tsconfig.json (paths) · Dockerfile (ARG APP)
 ```
-**Rule of thumb:** a new business feature (orders, reservations) is a folder in `modules/` with
-`*.entity.ts`, `dto/`, `*.service.ts`, `*.controller.ts`, `*.module.ts`, `*.spec.ts`. Anything every feature uses
-goes in `services/`, `guards/`, `middlewares/`, `type/` or `constants/`.
+Build one app with `nest build <app>`. The Dockerfile takes `--build-arg APP=<app>` and exposes stable entry
+points in the image (`dist/main.js`, `dist/healthcheck.js`, `dist/libs/migrate.js`) as symlinks, so compose
+and ECS commands are the same for every service.
+
+**Rule of thumb:** a business feature of one service is a folder in that app's `src/` with `*.entity.ts`,
+`dto/`, `*.service.ts`, `*.controller.ts`, `*.module.ts`, `*.spec.ts`. Code that two or more services use
+goes in `libs/common`.
 
 📘 Other common layouts: *feature-first* (everything for a feature in one folder, including its guards) and
 *hexagonal / clean architecture* (domain, application, infrastructure layers). Folder-by-kind is easy to learn and
@@ -133,10 +132,10 @@ missing or invalid env var (fail fast). `ConfigService<EnvironmentVariables, tru
 - `SnakeNamingStrategy` ✅ (`typeorm-naming-strategies`): `priceCents` in code ↔ `price_cents` column, no `name:` needed.
 - Migrations and seeds ✅ (run from `backend/`, with `DB_*` env vars pointing at a database):
   ```bash
-  npm run migration:create -- AddOrders        # empty file in src/libs/migration/
+  npm run migration:create -- AddOrders        # empty file in apps/products/src/db/migration/
   npm run migration:generate -- AddOrders      # SQL diff between entities and the DB
   npm run migration:up / migration:down        # apply / revert one (local work)
-  npm run seeding:create -- SeedWarehouses     # src/libs/seeding/
+  npm run seeding:create -- SeedWarehouses     # apps/products/src/db/seeding/
   ```
   In containers, `node dist/libs/migrate.js` applies both under an advisory lock and creates the `cops_app` role.
   Seeds are tracked in their own table (`schema_seeds`) so schema history stays clean; `SEED_ENABLED=false` skips them.
