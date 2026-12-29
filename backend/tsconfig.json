@@ -25,6 +25,12 @@
       ],
       "@cops/common/*": [
         "./libs/common/src/*"
+      ],
+      "@cops/telemetry": [
+        "./libs/telemetry/src"
+      ],
+      "@cops/telemetry/*": [
+        "./libs/telemetry/src/*"
       ]
     }
   }

@@ -17,6 +17,6 @@
     "<rootDir>/apps/products/test"
   ],
   "moduleNameMapper": {
-    "^@cops/common(|/.*)$": "<rootDir>/libs/common/src$1"
+    "^@cops/(common|telemetry)(|/.*)$": "<rootDir>/libs/$1/src$2"
   }
 }

@@ -36,6 +36,18 @@
     "@nestjs/swagger": "^11.0.0",
     "@nestjs/terminus": "^11.0.0",
     "@nestjs/typeorm": "^11.0.0",
+    "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/auto-instrumentations-node": "^0.81.2",
+    "@opentelemetry/exporter-logs-otlp-proto": "^0.223.3",
+    "@opentelemetry/exporter-metrics-otlp-proto": "^0.223.3",
+    "@opentelemetry/exporter-trace-otlp-proto": "^0.223.3",
+    "@opentelemetry/instrumentation-express": "^0.71.1",
+    "@opentelemetry/resources": "^2.12.2",
+    "@opentelemetry/sdk-logs": "^0.223.3",
+    "@opentelemetry/sdk-metrics": "^2.12.2",
+    "@opentelemetry/sdk-node": "^0.223.3",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
+    "@opentelemetry/winston-transport": "^0.34.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
     "compression": "^1.8.2",
@@ -89,7 +101,7 @@
     },
     "testEnvironment": "node",
     "moduleNameMapper": {
-      "^@cops/common(|/.*)$": "<rootDir>/libs/common/src$1"
+      "^@cops/(common|telemetry)(|/.*)$": "<rootDir>/libs/$1/src$2"
     },
     "collectCoverageFrom": [
       "{apps,libs}/**/src/**/*.ts",

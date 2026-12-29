@@ -1,0 +1,10 @@
+# Grafana provisioning: load every dashboard JSON in /otel-lgtm/cops-dashboards into a "COPS" folder.
+# Edit a dashboard in the UI, then "Export -> JSON" and save it over the file here to keep the change.
+apiVersion: 1
+providers:
+  - name: cops
+    folder: COPS
+    type: file
+    allowUiUpdates: true
+    options:
+      path: /otel-lgtm/cops-dashboards

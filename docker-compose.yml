@@ -66,6 +66,9 @@ services:
       <<: *api-env
       DB_USER: cops_app                                   # least privilege: data only, no DDL
       DB_PASSWORD: ${APP_DB_PASSWORD:-cops_app_local_pw}
+      # OpenTelemetry: traces, metrics and logs go over OTLP/HTTP to the lgtm container.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-false}
     init: true                               # tiny init as PID 1: forwards signals, reaps zombies
     depends_on:
       products-migrate:
@@ -114,6 +117,25 @@ services:
       retries: 10
     networks: [backend]
 
+  # Observability in one container (grafana/otel-lgtm), for learning:
+  #   OpenTelemetry Collector  :4317 gRPC / :4318 HTTP  <- every service sends OTLP here
+  #   Tempo (traces) · Prometheus (metrics) · Loki (logs) · Pyroscope (profiles), fed by the collector
+  #   Grafana :3000 (published on localhost:3001), datasources and trace<->log links pre-wired
+  # In production these are separate, scaled components (or a managed service); app code doesn't change.
+  lgtm:
+    image: grafana/otel-lgtm:0.42.0
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"           # Grafana UI, this laptop only
+    volumes:
+      - lgtmdata:/data                                    # keeps traces/metrics/logs across restarts
+      - ./infra/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/cops.yaml:ro
+      - ./infra/grafana/dashboards:/otel-lgtm/cops-dashboards:ro
+    logging: *default-logging
+    deploy:
+      resources:
+        limits: { memory: 1g }
+    networks: [backend]
+
 networks:
   frontend: {}    # web <-> api
   backend: {}     # api/migrate <-> postgres/redis (web cannot reach the DB)
@@ -121,3 +143,4 @@ networks:
 volumes:
   pgdata: {}
   redisdata: {}
+  lgtmdata: {}
